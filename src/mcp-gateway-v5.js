@@ -5,6 +5,7 @@ import express from 'express';
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import * as z from 'zod/v4';
+import { allowedRedirect } from './oauth-clients.js';
 import { getRuntimeConfig, updateRuntimeConfig, runtimeConfigStatus } from './runtime-config.js';
 
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30;
@@ -68,17 +69,6 @@ function requestBaseUrl(req) {
   if (configured) return configured;
   const proto = req.get('x-forwarded-proto') || req.protocol || 'https';
   return `${proto}://${req.get('host')}`;
-}
-
-function allowedRedirect(redirectUri) {
-  try {
-    const parsed = new URL(String(redirectUri || ''));
-    if (parsed.protocol !== 'https:' || parsed.hostname !== 'chatgpt.com') return false;
-    if (parsed.toString() === STABLE_CHATGPT_REDIRECT) return true;
-    return parsed.pathname.startsWith('/connector/oauth/');
-  } catch {
-    return false;
-  }
 }
 
 function requestedScopes(scopeText) {
@@ -509,7 +499,7 @@ export async function startMcpGateway({ publicPort, bridgePort, audioPort }) {
       .map(([key, value]) => `<input type="hidden" name="${escapeHtml(key)}" value="${escapeHtml(value)}">`)
       .join('');
 
-    res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conectar Meu WhatsApp</title><style>body{font-family:Arial,sans-serif;background:#eef3f1;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}.card{max-width:460px;width:100%;background:#fff;padding:30px;border-radius:20px;box-shadow:0 10px 35px #0001}input{box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #ccd8d2;border-radius:10px;font-size:16px}button{width:100%;padding:12px;border:0;border-radius:10px;background:#1f8f55;color:#fff;font-size:16px;font-weight:700}.muted{color:#66766f;font-size:14px;line-height:1.5}</style></head><body><main class="card"><h1>Conectar Meu WhatsApp</h1><p>Autorize o ChatGPT a acessar o seu WhatsApp pessoal.</p><form method="post" action="/oauth/authorize">${hiddenInputs}<label>Chave privada</label><input type="password" name="access_key" autocomplete="current-password" required><button type="submit">Autorizar ChatGPT</button></form><p class="muted">Digite o valor de MCP_LOGIN_SECRET configurado no serviço.</p></main></body></html>`);
+    res.type('html').send(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conectar Meu WhatsApp</title><style>body{font-family:Arial,sans-serif;background:#eef3f1;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}.card{max-width:460px;width:100%;background:#fff;padding:30px;border-radius:20px;box-shadow:0 10px 35px #0001}input{box-sizing:border-box;width:100%;padding:12px;margin:8px 0 16px;border:1px solid #ccd8d2;border-radius:10px;font-size:16px}button{width:100%;padding:12px;border:0;border-radius:10px;background:#1f8f55;color:#fff;font-size:16px;font-weight:700}.muted{color:#66766f;font-size:14px;line-height:1.5}</style></head><body><main class="card"><h1>Conectar Meu WhatsApp</h1><p>Autorize <strong>${escapeHtml(new URL(redirectUri).host)}</strong> a acessar o seu WhatsApp pessoal.</p><form method="post" action="/oauth/authorize">${hiddenInputs}<label>Chave privada</label><input type="password" name="access_key" autocomplete="current-password" required><button type="submit">Autorizar</button></form><p class="muted">Digite o valor de MCP_LOGIN_SECRET configurado no serviço.</p></main></body></html>`);
   });
 
   app.post('/oauth/authorize', express.urlencoded({ extended: false, limit: '64kb' }), (req, res) => {

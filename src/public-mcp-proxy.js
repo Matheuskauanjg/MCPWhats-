@@ -1,5 +1,6 @@
 import http from 'node:http';
 import zlib from 'node:zlib';
+import { isKnownClientMetadataId } from './oauth-clients.js';
 
 const MAX_BODY_BYTES = 20 * 1024 * 1024;
 const INTERNAL_CLIENT_ID = 'chatgpt-mcpwhats';
@@ -81,20 +82,9 @@ function publicBaseUrl(req) {
   return `${proto}://${req.headers.host}`;
 }
 
-function isChatGptCimdClientId(value) {
-  try {
-    const parsed = new URL(String(value || ''));
-    if (parsed.protocol !== 'https:' || parsed.hostname !== 'chatgpt.com') return false;
-    if (parsed.pathname === '/oauth/client.json') return true;
-    return /^\/oauth\/[^/]+\/client\.json$/.test(parsed.pathname);
-  } catch {
-    return false;
-  }
-}
-
 function rewriteClientIdValue(value) {
-  if (isChatGptCimdClientId(value)) {
-    console.log('[OAuth-PROXY] ChatGPT CIMD client_id -> internal predefined client');
+  if (isKnownClientMetadataId(value)) {
+    console.log('[OAuth-PROXY] CIMD client_id -> internal predefined client');
     return INTERNAL_CLIENT_ID;
   }
   return value;

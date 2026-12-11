@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestWaWebVersion,
   getContentType,
   useMultiFileAuthState
 } from '@whiskeysockets/baileys';
@@ -394,7 +395,11 @@ async function connectWhatsApp() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_PATH);
   authRegistered = Boolean(state.creds?.registered);
 
+  // A versão embutida no Baileys envelhece e o WhatsApp recusa com 405.
+  const { version } = await fetchLatestWaWebVersion();
+
   const currentSock = makeWASocket({
+    version,
     auth: state,
     logger,
     printQRInTerminal: false,
