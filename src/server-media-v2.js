@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { silenceSessionDumps } from './quiet-libsignal.js';
+import { resolveDestination } from './resolve-destination.js';
 
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -802,7 +803,7 @@ app.post('/api/send', requireApiToken, async (req, res) => {
   const startedAt = performance.now();
   try {
     if (!isReady()) return res.status(409).json({ error: 'WhatsApp is not ready', state: whatsappState });
-    const jid = jidFromDestination(req.body?.to);
+    const jid = await resolveDestination(sock, req.body?.to);
     let message = String(req.body?.message || '').trim();
     if (!jid) return res.status(400).json({ error: 'Invalid phone number or JID' });
     if (!message) return res.status(400).json({ error: 'Message is required' });
@@ -833,7 +834,7 @@ app.post('/api/send', requireApiToken, async (req, res) => {
     console.log(`[Send] text to=${jid} latency=${latencyMs}ms reply=${Boolean(quoted)} mentions=${mentions.length}`);
     res.json({ ok: true, id: sent?.key?.id || null, to: jid, timestamp: toNumber(sent?.messageTimestamp), replyToMessageId: replyToMessageId || null, mentions, latencyMs });
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    res.status(error.statusCode || 500).json({ error: error.message });
   }
 });
 
@@ -862,7 +863,7 @@ app.post('/api/react', requireApiToken, async (req, res) => {
 app.post('/api/send-image', requireApiToken, async (req, res) => {
   try {
     if (!isReady()) return res.status(409).json({ error: 'WhatsApp is not ready', state: whatsappState });
-    const jid = jidFromDestination(req.body?.to);
+    const jid = await resolveDestination(sock, req.body?.to);
     let caption = String(req.body?.caption || '').trim();
     if (!jid) return res.status(400).json({ error: 'Invalid phone number or JID' });
     if (caption.length > 5000) return res.status(400).json({ error: 'Caption is too long' });
