@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { silenceSessionDumps } from './quiet-libsignal.js';
 
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -32,6 +33,7 @@ const DB_PATH = process.env.WHATSAPP_DB_PATH || (
     : AUTH_PATH.startsWith('/var/data/') ? '/var/data/whatsapp.sqlite'
       : path.resolve(process.cwd(), 'whatsapp.sqlite')
 );
+silenceSessionDumps();
 const logger = pino({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
 
 function envInt(name, fallback, min, max) {
