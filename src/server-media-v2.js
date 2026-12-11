@@ -10,6 +10,7 @@ import sharp from 'sharp';
 import makeWASocket, {
   DisconnectReason,
   downloadMediaMessage,
+  fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   getContentType,
   useMultiFileAuthState
@@ -396,7 +397,15 @@ async function connectWhatsApp() {
   authRegistered = Boolean(state.creds?.registered);
 
   // A versão embutida no Baileys envelhece e o WhatsApp recusa com 405.
-  const { version } = await fetchLatestWaWebVersion();
+  // Alguns hosts não conseguem consultar web.whatsapp.com; nesse caso usa a versão publicada pelo Baileys.
+  let latest = await fetchLatestWaWebVersion();
+  let source = 'whatsapp';
+  if (!latest.isLatest) {
+    latest = await fetchLatestBaileysVersion();
+    source = latest.isLatest ? 'baileys-github' : 'bundled';
+  }
+  const { version } = latest;
+  console.log(`[Baileys] WA Web ${version.join('.')} (${source})`);
 
   const currentSock = makeWASocket({
     version,
